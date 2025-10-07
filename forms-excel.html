@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Formulário — Exportar para Excel</title>
+  <style>
+    body{font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial;margin:24px;background:#f7f9fc}
+    .card{background:#fff;padding:18px;border-radius:10px;box-shadow:0 6px 18px rgba(20,30,60,0.06);max-width:950px;margin:0 auto}
+    h1{margin:0 0 12px;font-size:20px}
+    form{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
+    label{display:block;font-size:13px;margin-bottom:6px}
+    input,select,textarea{width:100%;padding:8px;border-radius:6px;border:1px solid #dfe6f0}
+    .controls{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+    button{padding:8px 12px;border-radius:8px;border:0;cursor:pointer}
+    .btn-primary{background:#2563eb;color:#fff}
+    .btn-ghost{background:#eef2ff}
+    table{width:100%;border-collapse:collapse;margin-top:18px}
+    th,td{padding:8px;border-bottom:1px solid #eef2f6;text-align:left}
+    .actions{display:flex;gap:6px}
+    .small{font-size:13px;padding:6px 8px}
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Formulário — inserir dados e exportar para Excel (CSV / XLSX)</h1>
+    <p style="margin:0 0 12px;color:#334155">Preencha os campos abaixo, clique em <strong>Adicionar</strong>. Quando desejar, clique em <strong>Exportar para Excel</strong> para baixar o arquivo.</p>
+
+    <form id="dataForm" onsubmit="return false;">
+      <div>
+        <label for="nome">Nome</label>
+        <input id="nome" name="nome" placeholder="Nome" required />
+      </div>
+
+      <div>
+        <label for="email">Email</label>
+        <input id="email" name="email" type="email" placeholder="seu@exemplo.com" />
+      </div>
+
+      <div>
+        <label for="regional">Regional</label>
+        <select id="regional" name="regional">
+          <option value="Norte">Norte</option>
+          <option value="Nordeste">Nordeste</option>
+          <option value="Centro-Oeste">Centro-Oeste</option>
+          <option value="Sudeste" selected>Sudeste</option>
+          <option value="Sul">Sul</option>
+        </select>
+      </div>
+
+      <div>
+        <label for="valor">Valor</label>
+        <input id="valor" name="valor" type="number" step="0.01" placeholder="123.45" />
+      </div>
+
+      <div style="grid-column:1/-1">
+        <label for="obs">Observações</label>
+        <textarea id="obs" name="obs" rows="2" placeholder="Observações..."></textarea>
+      </div>
+
+      <div class="controls" style="grid-column:1/-1">
+        <button id="addBtn" class="btn-primary" type="button">Adicionar</button>
+        <button id="clearBtn" class="btn-ghost" type="button">Limpar campos</button>
+        <div style="flex:1"></div>
+        <button id="exportCsv" class="small" type="button">Exportar CSV (Excel abre)</button>
+        <button id="exportXlsx" class="small" type="button">Exportar XLSX (mais compatível)</button>
+      </div>
+    </form>
+
+    <table id="dataTable" aria-label="Dados inseridos">
+      <thead>
+        <tr>
+          <th>Nome</th>
+          <th>Email</th>
+          <th>Regional</th>
+          <th>Valor</th>
+          <th>Observações</th>
+          <th>Ações</th>
+        </tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+
+    <p style="margin-top:10px;font-size:13px;color:#475569">Dica: você pode baixar em CSV (abre no Excel) ou em XLSX usando a biblioteca SheetJS. Se estiver offline, use CSV.</p>
+  </div>
+
+  <!-- SheetJS (opcional) para exportar XLSX. Se preferir não usar, o botão XLSX ficará desabilitado. -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+
+  <script>
+    const form = document.getElementById('dataForm');
+    const tbody = document.querySelector('#dataTable tbody');
+    const addBtn = document.getElementById('addBtn');
+    const clearBtn = document.getElementById('clearBtn');
+    const exportCsvBtn = document.getElementById('exportCsv');
+    const exportXlsxBtn = document.getElementById('exportXlsx');
+
+    let rows = [];
+
+    function readForm() {
+      return {
+        nome: document.getElementById('nome').value.trim(),
+        email: document.getElementById('email').value.trim(),
+        regional: document.getElementById('regional').value,
+        valor: document.getElementById('valor').value,
+        obs: document.getElementById('obs').value.trim()
+      };
+    }
+
+    function clearForm() {
+      form.reset();
+    }
+
+    function render() {
+      tbody.innerHTML = '';
+      rows.forEach((r, i) => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td>${escapeHtml(r.nome)}</td>
+          <td>${escapeHtml(r.email)}</td>
+          <td>${escapeHtml(r.regional)}</td>
+          <td>${escapeHtml(r.valor)}</td>
+          <td>${escapeHtml(r.obs)}</td>
+          <td class="actions">
+            <button data-index="${i}" class="small" onclick="editRow(${i})">Editar</button>
+            <button data-index="${i}" class="small" onclick="deleteRow(${i})">Remover</button>
+          </td>`;
+        tbody.appendChild(tr);
+      });
+    }
+
+    function escapeHtml(text) {
+      if (!text) return '';
+      return text.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+    }
+
+    window.editRow = function(i){
+      const r = rows[i];
+      document.getElementById('nome').value = r.nome;
+      document.getElementById('email').value = r.email;
+      document.getElementById('regional').value = r.regional;
+      document.getElementById('valor').value = r.valor;
+      document.getElementById('obs').value = r.obs;
+      // remove the row so when user clicks Adicionar it replaces
+      rows.splice(i,1);
+      render();
+    }
+
+    window.deleteRow = function(i){
+      if (!confirm('Remover esta linha?')) return;
+      rows.splice(i,1);
+      render();
+    }
+
+    addBtn.addEventListener('click', ()=>{
+      const data = readForm();
+      if (!data.nome) { alert('Preencha o nome.'); return; }
+      rows.push(data);
+      render();
+      clearForm();
+    });
+
+    clearBtn.addEventListener('click', clearForm);
+
+    // Export CSV
+    exportCsvBtn.addEventListener('click', ()=>{
+      if (rows.length === 0) { alert('Nenhum dado para exportar.'); return; }
+      const headers = ['Nome','Email','Regional','Valor','Observações'];
+      const csv = [headers.join(',')]
+        .concat(rows.map(r => [r.nome,r.email,r.regional,r.valor,r.obs].map(field => '"'+String(field ?? '').replace(/"/g,'""')+'"').join(',')))
+        .join('\n');
+      const blob = new Blob([csv], {type: 'text/csv;charset=utf-8;'});
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'dados_exportados.csv';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    });
+
+    // Export XLSX (SheetJS)
+    exportXlsxBtn.addEventListener('click', ()=>{
+      if (rows.length === 0) { alert('Nenhum dado para exportar.'); return; }
+      if (typeof XLSX === 'undefined') { alert('Biblioteca XLSX não carregada. Verifique conexão com a internet ou use exportar CSV.'); return; }
+      const ws_data = [ ['Nome','Email','Regional','Valor','Observações'] ].concat(rows.map(r => [r.nome,r.email,r.regional,r.valor,r.obs]));
+      const wb = XLSX.utils.book_new();
+      const ws = XLSX.utils.aoa_to_sheet(ws_data);
+      XLSX.utils.book_append_sheet(wb, ws, 'Dados');
+      XLSX.writeFile(wb, 'dados_exportados.xlsx');
+    });
+
+    // inicial
+    render();
+  </script>
+</body>
+</html>
